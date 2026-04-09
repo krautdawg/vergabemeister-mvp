@@ -1,0 +1,629 @@
+{
+  "specVersion": "1.1.0",
+  "artifact": "canonical-workflow-state-model",
+  "product": "VergabeMeister",
+  "milestone": "M1",
+  "owner": "Product Architecture Lead",
+  "generatedAt": "2026-04-04",
+  "strategyTranslation": {
+    "productBehavior": [
+      "One tender maps to exactly one canonical case/workflow for the full lifecycle.",
+      "Web and chat are two interfaces over the same workflow object and transition engine.",
+      "State changes only occur through allowed transitions with required audit events.",
+      "Closed states are terminal and immutable except for explicit administrative correction flows."
+    ],
+    "workflowFraming": {
+      "unitOfWork": "case",
+      "unitDefinition": "A case is the canonical execution container for one tender.",
+      "identityRules": [
+        "Case identity is anchored by tender reference + issuing authority + publication date.",
+        "No case merge/split in M1.",
+        "No parent-child workflow trees in M1."
+      ],
+      "channelConvergence": {
+        "web": "Renders and mutates the same case state machine.",
+        "chat": "Uses the same transition commands and validations.",
+        "sharedContract": "Both channels write to the same case and event tables."
+      }
+    },
+    "milestoneScope": {
+      "inScope": [
+        "Canonical state machine for single-tender lifecycle.",
+        "Guarded transitions with audit/event requirements.",
+        "User-visible status parity between web and chat.",
+        "Terminal outcomes: won, lost, no-bid, cancelled."
+      ],
+      "outOfScope": [
+        "Multi-tender portfolios and linked case hierarchies.",
+        "Automated tender ingestion from external procurement portals.",
+        "Dynamic commercial pricing models tied to workflow complexity.",
+        "Custom per-customer state graphs."
+      ],
+      "mvpBoundaryRule": "Any request that introduces additional workflow units, custom state graphs, or pricing-impacting workflow variants is outside M1."
+    },
+    "escalationPolicy": {
+      "escalateWhen": [
+        {
+          "id": "identity_change",
+          "condition": "A choice changes the core product unit from one-tender/one-case to any other model.",
+          "impact": "Product identity change"
+        },
+        {
+          "id": "milestone_redefinition",
+          "condition": "A choice expands M1 from canonical state model delivery into integrations or configurable workflow builders.",
+          "impact": "Milestone meaning change"
+        },
+        {
+          "id": "commercial_shape_change",
+          "condition": "A choice introduces workflow variants that alter packaging, tiering, or delivery economics of the MVP.",
+          "impact": "Commercial shape change"
+        }
+      ],
+      "action": "Pause decision, log the trigger, and escalate to System 1 Program Director for explicit approval."
+    }
+  },
+  "invariants": [
+    "Exactly one active case exists per tender identity.",
+    "Each transition appends one immutable audit event.",
+    "State shown in web must match state shown in chat at read time.",
+    "Only declared transitions are allowed."
+  ],
+  "stateModel": {
+    "initialState": "intake_draft",
+    "terminalStates": [
+      "closed_won",
+      "closed_lost",
+      "closed_no_bid",
+      "closed_cancelled"
+    ],
+    "states": [
+      {
+        "id": "intake_draft",
+        "label": "Intake Draft",
+        "entryConditions": [
+          "Case record created with minimum identity fields."
+        ],
+        "exitConditions": [
+          "Required intake fields validated and submitted."
+        ],
+        "userVisible": {
+          "web": true,
+          "chat": true
+        }
+      },
+      {
+        "id": "intake_complete",
+        "label": "Intake Complete",
+        "entryConditions": [
+          "All mandatory intake fields are present and internally consistent."
+        ],
+        "exitConditions": [
+          "Qualification review started."
+        ],
+        "userVisible": {
+          "web": true,
+          "chat": true
+        }
+      },
+      {
+        "id": "qualification_review",
+        "label": "Qualification Review",
+        "entryConditions": [
+          "Intake complete and qualification authority is identified."
+        ],
+        "exitConditions": [
+          "Qualification checklist completed with recommendation."
+        ],
+        "userVisible": {
+          "web": true,
+          "chat": true
+        }
+      },
+      {
+        "id": "bid_decision_pending",
+        "label": "Bid Decision Pending",
+        "entryConditions": [
+          "Qualification recommendation submitted."
+        ],
+        "exitConditions": [
+          "Go decision moves to response prep, or no-bid closes case."
+        ],
+        "userVisible": {
+          "web": true,
+          "chat": true
+        }
+      },
+      {
+        "id": "response_preparation",
+        "label": "Response Preparation",
+        "entryConditions": [
+          "Bid decision = go."
+        ],
+        "exitConditions": [
+          "Submission package complete and validated."
+        ],
+        "userVisible": {
+          "web": true,
+          "chat": true
+        }
+      },
+      {
+        "id": "submission_ready",
+        "label": "Submission Ready",
+        "entryConditions": [
+          "All required documents and approvals are present."
+        ],
+        "exitConditions": [
+          "Submission is executed or tender is cancelled."
+        ],
+        "userVisible": {
+          "web": true,
+          "chat": true
+        }
+      },
+      {
+        "id": "submitted",
+        "label": "Submitted",
+        "entryConditions": [
+          "Submission timestamp and channel evidence recorded."
+        ],
+        "exitConditions": [
+          "Award outcome recorded or tender cancellation confirmed."
+        ],
+        "userVisible": {
+          "web": true,
+          "chat": true
+        }
+      },
+      {
+        "id": "closed_won",
+        "label": "Closed Won",
+        "entryConditions": [
+          "Award notification confirms win."
+        ],
+        "exitConditions": [
+          "Terminal state."
+        ],
+        "userVisible": {
+          "web": true,
+          "chat": true
+        }
+      },
+      {
+        "id": "closed_lost",
+        "label": "Closed Lost",
+        "entryConditions": [
+          "Award notification confirms loss."
+        ],
+        "exitConditions": [
+          "Terminal state."
+        ],
+        "userVisible": {
+          "web": true,
+          "chat": true
+        }
+      },
+      {
+        "id": "closed_no_bid",
+        "label": "Closed No Bid",
+        "entryConditions": [
+          "Decision authority explicitly records no-bid."
+        ],
+        "exitConditions": [
+          "Terminal state."
+        ],
+        "userVisible": {
+          "web": true,
+          "chat": true
+        }
+      },
+      {
+        "id": "closed_cancelled",
+        "label": "Closed Cancelled",
+        "entryConditions": [
+          "Tender cancellation confirmed by issuing authority."
+        ],
+        "exitConditions": [
+          "Terminal state."
+        ],
+        "userVisible": {
+          "web": true,
+          "chat": true
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "id": "t01_submit_intake",
+        "from": "intake_draft",
+        "to": "intake_complete",
+        "guardConditions": [
+          "Mandatory intake fields (`tenderReference`, `issuingAuthority`, `publicationDate`, `submissionDeadline`) are complete."
+        ],
+        "auditEvent": {
+          "name": "case_intake_submitted",
+          "required": [
+            "caseId",
+            "tenderIdentity",
+            "actorId",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t02_start_qualification",
+        "from": "intake_complete",
+        "to": "qualification_review",
+        "guardConditions": [
+          "Qualification authority is identified."
+        ],
+        "auditEvent": {
+          "name": "case_qualification_started",
+          "required": [
+            "caseId",
+            "qualificationAuthorityId",
+            "actorId",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t03_finish_qualification",
+        "from": "qualification_review",
+        "to": "bid_decision_pending",
+        "guardConditions": [
+          "Qualification checklist marked complete."
+        ],
+        "auditEvent": {
+          "name": "case_qualification_completed",
+          "required": [
+            "caseId",
+            "recommendation",
+            "actorId",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t04_decide_go",
+        "from": "bid_decision_pending",
+        "to": "response_preparation",
+        "guardConditions": [
+          "Decision authority confirms go."
+        ],
+        "auditEvent": {
+          "name": "case_bid_decision_go",
+          "required": [
+            "caseId",
+            "decisionBy",
+            "decisionReason",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t05a_decide_no_bid_from_intake_draft",
+        "from": "intake_draft",
+        "to": "closed_no_bid",
+        "guardConditions": [
+          "Decision authority confirms no-bid with reason."
+        ],
+        "auditEvent": {
+          "name": "case_bid_decision_no_bid",
+          "required": [
+            "caseId",
+            "decisionBy",
+            "decisionReason",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t05b_decide_no_bid_from_intake_complete",
+        "from": "intake_complete",
+        "to": "closed_no_bid",
+        "guardConditions": [
+          "Decision authority confirms no-bid with reason."
+        ],
+        "auditEvent": {
+          "name": "case_bid_decision_no_bid",
+          "required": [
+            "caseId",
+            "decisionBy",
+            "decisionReason",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t05c_decide_no_bid_from_qualification_review",
+        "from": "qualification_review",
+        "to": "closed_no_bid",
+        "guardConditions": [
+          "Decision authority confirms no-bid with reason."
+        ],
+        "auditEvent": {
+          "name": "case_bid_decision_no_bid",
+          "required": [
+            "caseId",
+            "decisionBy",
+            "decisionReason",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t05d_decide_no_bid_from_bid_decision_pending",
+        "from": "bid_decision_pending",
+        "to": "closed_no_bid",
+        "guardConditions": [
+          "Decision authority confirms no-bid with reason."
+        ],
+        "auditEvent": {
+          "name": "case_bid_decision_no_bid",
+          "required": [
+            "caseId",
+            "decisionBy",
+            "decisionReason",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t05e_decide_no_bid_from_response_preparation",
+        "from": "response_preparation",
+        "to": "closed_no_bid",
+        "guardConditions": [
+          "Decision authority confirms no-bid with reason."
+        ],
+        "auditEvent": {
+          "name": "case_bid_decision_no_bid",
+          "required": [
+            "caseId",
+            "decisionBy",
+            "decisionReason",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t05f_decide_no_bid_from_submission_ready",
+        "from": "submission_ready",
+        "to": "closed_no_bid",
+        "guardConditions": [
+          "Decision authority confirms no-bid with reason."
+        ],
+        "auditEvent": {
+          "name": "case_bid_decision_no_bid",
+          "required": [
+            "caseId",
+            "decisionBy",
+            "decisionReason",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t06_mark_submission_ready",
+        "from": "response_preparation",
+        "to": "submission_ready",
+        "guardConditions": [
+          "Required response artifacts are attached.",
+          "Submission checklist passes."
+        ],
+        "auditEvent": {
+          "name": "case_submission_ready",
+          "required": [
+            "caseId",
+            "checklistVersion",
+            "actorId",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t07_submit",
+        "from": "submission_ready",
+        "to": "submitted",
+        "guardConditions": [
+          "Submission channel and timestamp captured.",
+          "Submission occurs on or before `submissionDeadline`, unless an explicitly escalated correction flow is used."
+        ],
+        "auditEvent": {
+          "name": "case_submitted",
+          "required": [
+            "caseId",
+            "submissionChannel",
+            "submittedAt",
+            "actorId"
+          ]
+        }
+      },
+      {
+        "id": "t08_close_won",
+        "from": "submitted",
+        "to": "closed_won",
+        "guardConditions": [
+          "Award outcome received = won."
+        ],
+        "auditEvent": {
+          "name": "case_closed_won",
+          "required": [
+            "caseId",
+            "outcomeEvidence",
+            "actorId",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t09_close_lost",
+        "from": "submitted",
+        "to": "closed_lost",
+        "guardConditions": [
+          "Award outcome received = lost."
+        ],
+        "auditEvent": {
+          "name": "case_closed_lost",
+          "required": [
+            "caseId",
+            "outcomeEvidence",
+            "actorId",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t10a_cancel_from_intake_draft",
+        "from": "intake_draft",
+        "to": "closed_cancelled",
+        "guardConditions": [
+          "Issuing authority cancellation verified."
+        ],
+        "auditEvent": {
+          "name": "case_closed_cancelled",
+          "required": [
+            "caseId",
+            "cancellationEvidence",
+            "actorId",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t10b_cancel_from_intake_complete",
+        "from": "intake_complete",
+        "to": "closed_cancelled",
+        "guardConditions": [
+          "Issuing authority cancellation verified."
+        ],
+        "auditEvent": {
+          "name": "case_closed_cancelled",
+          "required": [
+            "caseId",
+            "cancellationEvidence",
+            "actorId",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t10c_cancel_from_qualification_review",
+        "from": "qualification_review",
+        "to": "closed_cancelled",
+        "guardConditions": [
+          "Issuing authority cancellation verified."
+        ],
+        "auditEvent": {
+          "name": "case_closed_cancelled",
+          "required": [
+            "caseId",
+            "cancellationEvidence",
+            "actorId",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t10d_cancel_from_bid_decision_pending",
+        "from": "bid_decision_pending",
+        "to": "closed_cancelled",
+        "guardConditions": [
+          "Issuing authority cancellation verified."
+        ],
+        "auditEvent": {
+          "name": "case_closed_cancelled",
+          "required": [
+            "caseId",
+            "cancellationEvidence",
+            "actorId",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t10e_cancel_from_response_preparation",
+        "from": "response_preparation",
+        "to": "closed_cancelled",
+        "guardConditions": [
+          "Issuing authority cancellation verified."
+        ],
+        "auditEvent": {
+          "name": "case_closed_cancelled",
+          "required": [
+            "caseId",
+            "cancellationEvidence",
+            "actorId",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t10f_cancel_from_submission_ready",
+        "from": "submission_ready",
+        "to": "closed_cancelled",
+        "guardConditions": [
+          "Issuing authority cancellation verified."
+        ],
+        "auditEvent": {
+          "name": "case_closed_cancelled",
+          "required": [
+            "caseId",
+            "cancellationEvidence",
+            "actorId",
+            "occurredAt"
+          ]
+        }
+      },
+      {
+        "id": "t10g_cancel_from_submitted",
+        "from": "submitted",
+        "to": "closed_cancelled",
+        "guardConditions": [
+          "Issuing authority cancellation verified."
+        ],
+        "auditEvent": {
+          "name": "case_closed_cancelled",
+          "required": [
+            "caseId",
+            "cancellationEvidence",
+            "actorId",
+            "occurredAt"
+          ]
+        }
+      }
+    ]
+  },
+  "acceptanceCriteria": [
+    {
+      "id": "AC-01",
+      "title": "One tender maps to one case",
+      "check": "Creating a second case for the same tender identity is rejected and returns existing caseId."
+    },
+    {
+      "id": "AC-02",
+      "title": "Channel convergence",
+      "check": "A state transition executed from chat is immediately visible in web for the same case, and vice versa."
+    },
+    {
+      "id": "AC-03",
+      "title": "Transition discipline",
+      "check": "Any undeclared state transition attempt fails with a validation error and no state mutation."
+    },
+    {
+      "id": "AC-04",
+      "title": "Audit completeness",
+      "check": "Every successful transition writes exactly one audit event containing all required fields defined in this spec."
+    },
+    {
+      "id": "AC-05",
+      "title": "MVP scope discipline",
+      "check": "Requests for custom state graphs or multi-tender workflow composition are explicitly rejected or escalated as out-of-scope for M1."
+    },
+    {
+      "id": "AC-06",
+      "title": "Terminal immutability",
+      "check": "Cases in terminal states cannot transition further through normal user actions."
+    }
+  ]
+}

@@ -1,0 +1,243 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums — canonical workflow vocabulary
+// ---------------------------------------------------------------------------
+
+enum WorkflowState {
+  intake_draft
+  intake_complete
+  qualification_review
+  bid_decision_pending
+  response_preparation
+  submission_ready
+  submitted
+  closed_won
+  closed_lost
+  closed_no_bid
+  closed_cancelled
+}
+
+enum Channel {
+  web
+  chat
+  system
+}
+
+enum CaseFieldName {
+  tenderReference
+  issuingAuthority
+  publicationDate
+  submissionDeadline
+  tenderNoticeUrl
+  sourceDocument
+}
+
+enum ProvenanceKind {
+  web_form
+  chat_message
+  file_upload
+  scraper_fallback
+  system_generated
+}
+
+enum ArtifactRole {
+  source_document
+  notice_snapshot
+  response_attachment
+  submission_evidence
+  outcome_evidence
+}
+
+enum VerificationStatus {
+  pending
+  verified
+  rejected
+}
+
+enum EventType {
+  case_created
+  case_intake_data_saved
+  case_artifact_attached
+  case_artifact_verified
+  case_channel_handoff
+  case_intake_submitted
+  case_qualification_started
+  case_qualification_completed
+  case_bid_decision_go
+  case_bid_decision_no_bid
+  case_submission_ready
+  case_submitted
+  case_closed_won
+  case_closed_lost
+  case_closed_cancelled
+}
+
+enum CommandType {
+  create_or_open_case
+  save_intake_data
+  attach_artifact
+  verify_artifact
+  handoff_channel
+  transition_case
+}
+
+enum CommandStatus {
+  accepted
+  rejected
+}
+
+// ---------------------------------------------------------------------------
+// Models
+// ---------------------------------------------------------------------------
+
+/// Canonical workflow container for one tender.
+model Case {
+  id                     String                   @id @default(uuid())
+  caseNumber             String                   @unique
+  tenderIdentityKey      String                   @unique
+  tenderReference        String
+  issuingAuthority       String
+  publicationDate        DateTime                 @db.Date
+  submissionDeadline     DateTime
+  tenderNoticeUrl        String?
+  qualificationAuthorityId String?
+  assignedTo             String?
+  workflowState          WorkflowState            @default(intake_draft)
+  version                Int                      @default(0)
+  workflowStateChangedAt DateTime
+  lastInteractionChannel Channel?
+  closedAt               DateTime?
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+
+  fieldProvenance        CaseFieldProvenance[]
+  artifacts              CaseArtifact[]
+  events                 CaseEvent[]
+  commandReceipts        WorkflowCommandReceipt[]
+  notes                  CaseNote[]
+  checklistItems         CaseChecklistItem[]
+
+  @@index([workflowState])
+  @@index([assignedTo])
+}
+
+/// Tracks the provenance source for each required intake field value.
+model CaseFieldProvenance {
+  id             String         @id @default(uuid())
+  caseId         String
+  fieldName      CaseFieldName
+  provenanceKind ProvenanceKind
+  sourceChannel  Channel?
+  sourceEventId  String?
+  artifactId     String?
+  isVerified     Boolean        @default(false)
+  updatedAt      DateTime
+
+  case           Case           @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, fieldName])
+}
+
+/// Uploaded or scraped evidence attached to the case.
+model CaseArtifact {
+  id                 String             @id @default(uuid())
+  caseId             String
+  role               ArtifactRole
+  provenanceKind     ProvenanceKind
+  verificationStatus VerificationStatus @default(pending)
+  storageKey         String
+  originalFileName   String?
+  contentType        String?
+  checksum           String?
+  attachedAt         DateTime
+  verifiedAt         DateTime?
+  metadata           Json?
+
+  case               Case               @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, role])
+}
+
+/// Immutable audit event ledger — one event per accepted mutation.
+model CaseEvent {
+  id            String         @id @default(uuid())
+  caseId        String
+  caseVersion   Int
+  type          EventType
+  occurredAt    DateTime
+  actorId       String?
+  originChannel Channel?
+  fromState     WorkflowState?
+  toState       WorkflowState?
+  payload       Json
+
+  case          Case           @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, caseVersion])
+  @@index([caseId, occurredAt])
+}
+
+/// Idempotency receipt for every mutating command.
+model WorkflowCommandReceipt {
+  id                   String        @id @default(uuid())
+  commandKey           String        @unique
+  caseId               String?
+  commandType          CommandType
+  status               CommandStatus
+  actorId              String?
+  requestHash          String
+  resultingCaseVersion Int?
+  resultingEventId     String?
+  createdAt            DateTime      @default(now())
+
+  case                 Case?         @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
+}
+
+/// Operator work notes attached to a case — the activity log for casework.
+model CaseNote {
+  id        String   @id @default(uuid())
+  caseId    String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  case      Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
+}
+
+/// Lightweight qualification checklist item attached to a case.
+model CaseChecklistItem {
+  id          String   @id @default(uuid())
+  caseId      String
+  title       String
+  completed   Boolean  @default(false)
+  completedAt DateTime?
+  completedBy String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  createdBy   String
+
+  case        Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, sortOrder])
+}
+
+/// PostgreSQL sequence helper for year-scoped case number generation.
+/// Uses raw SQL in migration; Prisma model exists for caseNumber counter tracking.
+model CaseNumberSequence {
+  year        Int    @id
+  lastNumber  Int    @default(0)
+
+  @@map("case_number_sequence")
+}

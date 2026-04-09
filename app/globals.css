@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+:root {
+  --background: #050b12;
+  --foreground: #eef3ff;
+  --surface: #0e1622;
+  --surface-border: #2c3a50;
+  --accent: #f0b141;
+  --accent-soft: #ffd79f;
+  --signal: #58d3c1;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-space-grotesk);
+  --font-mono: var(--font-ibm-plex-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-space-grotesk), sans-serif;
+}
+
+.workflow-shell {
+  background:
+    radial-gradient(1200px 500px at 10% -20%, rgb(88 211 193 / 0.22), transparent 60%),
+    radial-gradient(800px 300px at 100% 0%, rgb(240 177 65 / 0.16), transparent 55%),
+    linear-gradient(170deg, #060c14 10%, #0b1321 55%, #101a2a 100%);
+}
+
+.surface-panel {
+  border: 1px solid rgb(233 239 255 / 0.18);
+  background: linear-gradient(180deg, rgb(14 22 34 / 0.94), rgb(9 15 24 / 0.96));
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.06) inset,
+    0 30px 80px rgb(0 0 0 / 0.34);
+}
+
+.panel-reveal {
+  animation: panel-enter 420ms ease-out both;
+}
+
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
